@@ -86,9 +86,9 @@ Please replace the placeholders below with your group name and student IDs.
 
 Group name: TEAM 3
 
-Student IDs:
-- ARYAN J PANDIT - 815625769
-- DHRIT T PATEL - 840720064
-- DEV S VYAS - 
-- VARUN K PATEL - 845405406
+Team Member CWIDs and Email ids:
+- ARYAN J PANDIT - 815625769 aryanpandit1718@csu.fullerton.edu 
+- DHRIT T PATEL -   840720064 dhritpatel2001@csu.fullerton.edu 
+- DEV S VYAS -  842783672 devvyas16@csu.fullerton.edu 
+- VARUN K PATEL - 845405406 varun3011@csu.fullerton.edu 
 
