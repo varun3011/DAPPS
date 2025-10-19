@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>CryptoZombies DApp</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/web3/1.2.7-rc.0/web3.min.js"></script>
+  <script src="cryptozombies_abi.js"></script>
+  <style>
+    /* Dark theme */
+    :root{
+      --bg:#0b0f14;
+      --card:#10161b;
+      --muted:#9aa4ad;
+      --accent:#9be3a6;
+      --danger:#ff6b6b;
+      --glass: rgba(255,255,255,0.03);
+    }
+    html,body{height:100%;}
+    body{
+      margin:0; font-family: Inter, Helvetica, Arial, sans-serif; background: linear-gradient(180deg,#071018 0%, #0b0f14 100%); color:#e6eef3;
+      -webkit-font-smoothing:antialiased;
+    }
+  .container{max-width:1140px;margin:28px auto;padding:20px;background:transparent}
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+  h1{font-size:22px;margin:0;color:var(--accent)}
+  #account{color:var(--muted);font-size:12px}
+
+  .panel{background:var(--card);padding:22px;border-radius:12px;box-shadow:0 10px 30px rgba(2,6,12,0.6);position:relative;min-height:200px;}
+  .controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:12px;align-self:center}
+    .top-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:nowrap}
+    /* allow wrapping on small screens */
+    @media (max-width:720px){
+      .top-row{flex-wrap:wrap}
+      .form-group{width:100%;margin-bottom:8px}
+      .controls{width:100%;justify-content:flex-start}
+    }
+  input[type=text]{background:var(--glass);border:1px solid rgba(255,255,255,0.04);padding:10px 12px;border-radius:8px;color:var(--muted);min-width:220px;transition:all .12s ease}
+  input[type=text]:focus{outline:none;box-shadow:0 4px 18px rgba(155,227,166,0.04);border-color:rgba(155,227,166,0.22);color:#e6eef3}
+  .form-group{display:flex;align-items:center;gap:10px}
+  .form-group label{font-size:13px;color:var(--muted);min-width:140px}
+  .form-group input[type=text]{min-width:320px;padding:10px 12px}
+  .btn{background:linear-gradient(180deg,rgba(155,227,166,0.12),rgba(155,227,166,0.04));border:1px solid rgba(155,227,166,0.12);color:var(--accent);padding:10px 12px;border-radius:8px;cursor:pointer;transition:transform .08s ease,box-shadow .08s ease}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,0.25)}
+    .btn.secondary{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+    .btn.danger{background:linear-gradient(180deg,rgba(255,107,107,0.08),transparent);border:1px solid rgba(255,107,107,0.12);color:var(--danger)}
+    .btn:disabled{opacity:0.5;cursor:default}
+
+  /* transaction/status area */
+  .txStatus{margin-top:12px;color:var(--muted);font-size:14px;display:flex;align-items:center;gap:10px}
+  .status{padding:8px 10px;border-radius:8px;background:var(--glass);border:1px solid rgba(255,255,255,0.03);display:inline-flex;align-items:center;gap:8px}
+  .status.info{color:var(--muted)}
+  .status.success{color:var(--accent);border-color:rgba(155,227,166,0.12)}
+  .status.error{color:var(--danger);border-color:rgba(255,107,107,0.12)}
+  .status .msg{font-size:13px}
+  .spinner{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,0.06);border-top-color:var(--accent);animation:spin 1s linear infinite;display:inline-block}
+  .spinner.hidden{display:none}
+  @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+  /* per-panel clear button style (kept small) */
+  .panel-clear{background:transparent;border:0;color:var(--muted);cursor:pointer;padding:6px 8px;border-radius:6px;font-size:12px}
+  .panel-clear:hover{color:var(--accent)}
+
+  #zombies{display:none;margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+    .zombie{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:14px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);display:flex;gap:12px;align-items:center}
+  .zombie img{width:84px;height:84px;flex:0 0 84px;border-radius:12px;object-fit:cover;border:1px solid rgba(255,255,255,0.04);background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);display:block}
+  .zombie .meta{flex:1;min-width:0}
+  .zombie ul{list-style:none;padding:0;margin:0;color:var(--muted);font-size:13px}
+  .zombie li{padding:2px 0;white-space:normal;word-break:break-word}
+
+    .loading{opacity:0.9}
+    .muted{color:var(--muted)}
+  /* right vertical toolbar inside panel — use in-flow layout so it won't overlap content */
+  .toolbar-vertical{display:flex;flex-direction:column;gap:10px;margin-left:auto;align-self:flex-start}
+  .toolbar-vertical .btn{width:120px;text-align:center}
+
+    @media (max-width:980px){
+      .toolbar-vertical{position:static;flex-direction:row;justify-content:flex-end;margin-top:12px}
+      .toolbar-vertical .btn{width:auto}
+      .form-group input[type=text]{min-width:140px}
+      .panel{min-height:160px;padding:16px}
+    }
+
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>CryptoZombies</h1>
+      <div>
+        <div id="account" class="muted">Not connected</div>
+        <div id="connStatus" style="font-size:12px;color:var(--muted);margin-top:6px">Status: unknown</div>
+      </div>
+    </header>
+
+    <!-- Zombies panel (first block) -->
+    <div class="panel" id="zombiePanel">
+      <div class="top-row">
+        <div class="form-group">
+          <label class="muted">Create a new zombie</label>
+          <input type="text" id="zombieName" placeholder="Enter Zombie Name" />
+        </div>
+
+        <div class="controls">
+          <div style="flex:1"></div>
+          <div class="toolbar-vertical">
+            <button class="btn showZombieButton">Show Zombies</button>
+            <button class="btn createzombieButton">Create Zombie</button>
+            <button class="btn levelupByNameButton">Level Up by Name</button>
+          </div>
+        </div>
+      </div>
+
+  <!-- per-panel status for zombie -->
+  <div id="txStatusZombie" class="txStatus"><div class="status info"><span class="spinner hidden" id="txSpinnerZombie"></span><span class="msg" id="txMsgZombie"></span></div></div>
+  <!-- per-panel clear button for zombie (appears in zombie panel) -->
+  <div style="margin-top:8px">
+    <button id="clearTxStatusZombie" class="btn secondary panel-clear" style="display:none;">✕ Clear Zombie Status</button>
+  </div>
+      <div id="zombies"></div>
+    </div>
+
+    <!-- Kitties panel (separate block) -->
+    <div class="panel" id="kittyPanel" style="margin-top:22px">
+      <div class="top-row">
+        <div class="form-group">
+          <label class="muted">Create a new kitty</label>
+          <input type="text" id="kittyName" placeholder="Enter Kitty Name" />
+        </div>
+        <div class="controls">
+          <div style="flex:1"></div>
+          <div class="toolbar-vertical">
+            <button class="btn" id="createKittyBtn">Create Kitty</button>
+            <button class="btn secondary showKittiesButton">Show Kitties</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- per-panel status for kitty -->
+      <div id="txStatusKitty" class="txStatus"><div class="status info"><span class="spinner hidden" id="txSpinnerKitty"></span><span class="msg" id="txMsgKitty"></span></div></div>
+      <!-- per-panel clear button for kitty -->
+      <div style="margin-top:8px">
+        <button id="clearTxStatusKitty" class="btn secondary panel-clear" style="display:none;">✕ Clear Kitty Status</button>
+      </div>
+      <div id="kitties" style="display:none;margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px"></div>
+    </div>
+  </div>
+
+  <script>
+    let cryptoZombies;
+    const userAccount = "0x3a2503ef1f5a9bb827bE27fB1358e40397E7DcE4"; // Your Ganache account
+    const cryptoZombiesAddress = "0x37733173D7F30542d260c4aD013CA3cbe25cE58b"; // Deployed contract
+    // Defensive Web3 init: if the Web3 script fails to load (offline, blocked), avoid throwing
+    let web3 = null;
+    try {
+      if (typeof Web3 !== 'undefined') {
+        web3 = new Web3("http://127.0.0.1:7545"); // Connect directly to Ganache
+      } else {
+        console.warn('Web3 library not found. Contract interactions will be disabled.');
+      }
+    } catch (e) {
+      console.error('Failed to initialize Web3', e);
+      web3 = null;
+    }
+
+    // Small helper to escape HTML inserted into the DOM
+    function escapeHtml(unsafe) {
+      if (unsafe === null || unsafe === undefined) return '';
+      return String(unsafe)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    document.getElementById('account').innerText = `Account: ${userAccount}`;
+
+    // instantiate contract only when web3 is available
+    function refreshConnectionStatus() {
+      const accountEl = document.getElementById('account');
+      const statEl = document.getElementById('connStatus');
+      if (!web3) {
+        accountEl.innerText = `Account: ${userAccount}`;
+        statEl.innerText = 'Status: Web3 not available';
+        cryptoZombies = null;
+        return;
+      }
+      try {
+        cryptoZombies = new web3.eth.Contract(cryptoZombiesABI, cryptoZombiesAddress);
+        accountEl.innerText = `Account: ${userAccount}`;
+        statEl.innerText = `Status: Connected to local Ganache, contract at ${cryptoZombiesAddress}`;
+      } catch (e) {
+        console.error('Failed to instantiate cryptoZombies contract', e);
+        cryptoZombies = null;
+        statEl.innerText = 'Status: Web3 present but failed to instantiate contract';
+      }
+    }
+    // initial status check
+    refreshConnectionStatus();
+
+    async function displayZombies(ids) {
+      $("#zombies").empty();
+      // hide the clear button while the grid is visible
+      const clearZ = document.getElementById('clearTxStatusZombie');
+      if (clearZ) clearZ.style.display = 'none';
+      if(ids.length === 0){
+        $("#zombies").text("No zombies found for this account.");
+        return;
+      }
+      for (const id of ids) {
+        const zombie = await cryptoZombies.methods.zombies(id).call();
+        
+        const seed = (zombie.dna || id).toString();
+        const avatarUrl = `https://api.dicebear.com/8.x/bottts/svg?seed=${encodeURIComponent(seed)}&radius=12&scale=90`;
+        
+        const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="84" height="84"><rect width="100%" height="100%" fill="#10191b"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#9aa4ad" font-size="12">zombie</text></svg>`;
+        const fallback = 'data:image/svg+xml;utf8,' + encodeURIComponent(fallbackSvg);
+
+        const $card = $("<div class='zombie'></div>");
+        const $img = $("<img>")
+          .attr('src', avatarUrl)
+          .attr('alt', `Zombie avatar ${id}`)
+          .on('error', function(){
+            if (this.src !== fallback) this.src = fallback;
+          });
+
+        const $meta = $("<div class='meta'></div>");
+        const $list = $("<ul></ul>");
+        $list.append($(`<li><strong>${escapeHtml(zombie.name)}</strong> <span class='muted'>(ID: ${id})</span></li>`));
+        $list.append($(`<li>DNA: ${escapeHtml(zombie.dna)}</li>`));
+        $list.append($(`<li>Level: ${escapeHtml(zombie.level)}</li>`));
+        $list.append($(`<li>Wins: ${escapeHtml(zombie.winCount)} · Losses: ${escapeHtml(zombie.lossCount)}</li>`));
+        $list.append($(`<li class='muted'>Ready: ${escapeHtml(zombie.readyTime)}</li>`));
+        $meta.append($list);
+
+        $card.append($img).append($meta);
+        $("#zombies").append($card);
+      }
+    }
+
+    // --- Kitty frontend wiring ---
+    let kittyContract = null;
+    let kittyAbi = null;
+    let kittyAddress = null;
+
+    async function ensureKittyLoaded() {
+      if (!web3) {
+        console.warn('ensureKittyLoaded: web3 not available');
+        return;
+      }
+      if (kittyContract) return;
+      try {
+        // load the address file written by migration (preferred)
+        try {
+          const addrResp = await fetch('build/kitty-address.json', { cache: 'no-store' });
+          const addrJson = await addrResp.json();
+          console.log('Loaded kitty address from build/kitty-address.json (parsed):', addrJson);
+          if (addrJson && addrJson.address) kittyAddress = addrJson.address;
+          console.log('Using kittyAddress:', kittyAddress);
+        } catch (e) {
+          console.warn('Could not load or parse build/kitty-address.json (will try artifact networks):', e && e.message);
+        }
+      } catch (e) {
+        console.warn('Could not load build/kitty-address.json', e);
+      }
+      try {
+        const abiResp = await fetch('build/contracts/KittyLocal.json');
+        const abiJson = await abiResp.json();
+        kittyAbi = abiJson.abi;
+        // if we still don't have an address, try networks map in the artifact
+        if (!kittyAddress && abiJson && abiJson.networks) {
+          try {
+            const netId = await web3.eth.net.getId();
+            if (abiJson.networks[netId] && abiJson.networks[netId].address) {
+              kittyAddress = abiJson.networks[netId].address;
+            }
+          } catch (e) {
+            console.warn('Could not read network id for ABI fallback', e);
+          }
+        }
+      } catch (e) {
+        console.warn('Could not load KittyLocal ABI from build/contracts/KittyLocal.json', e);
+      }
+      if (kittyAbi && kittyAddress) {
+        try {
+          // verify code exists at address before instantiation
+          const code = await web3.eth.getCode(kittyAddress);
+          if (!code || code === '0x' || code === '0x0') {
+            console.error('No contract code at address', kittyAddress, '— make sure migrations deployed to this network');
+            kittyContract = null;
+          } else {
+            kittyContract = new web3.eth.Contract(kittyAbi, kittyAddress);
+          }
+        } catch (e) { console.error('Failed to instantiate kittyContract', e); kittyContract = null; }
+      }
+    }
+
+    function kittyAvatarUrl(genes, id) {
+      const seed = (genes || id).toString();
+      return `https://api.dicebear.com/8.x/bottts/svg?seed=${encodeURIComponent(seed)}&radius=12&scale=90`;
+    }
+
+    async function displayKittiesForOwner(owner) {
+      // ensure web3 is present
+      if (!web3) return $('#kitties').text('Web3 not available. Please ensure network and scripts are loaded.');
+      await ensureKittyLoaded();
+      const $k = $('#kitties');
+      $k.empty();
+      if (!kittyContract) {
+        $k.text('Kitty contract not available. Make sure migrations were run.');
+        return;
+      }
+  let ids = [];
+  try {
+    ids = await kittyContract.methods.getKittiesByOwner(owner).call();
+  } catch (err) {
+    console.error('getKittiesByOwner failed', err);
+    return $k.text('Failed to load kitties: ' + (err.message || err));
+  }
+  // load user-provided kitty names from localStorage once
+  let kittyNames = {};
+  try { kittyNames = JSON.parse(localStorage.getItem('kittyNames') || '{}'); } catch (e) { kittyNames = {}; }
+      if (ids.length === 0) {
+        $k.text('No kitties found for this account.');
+        return;
+      }
+      for (const id of ids) {
+        let tuple;
+        try {
+          tuple = await kittyContract.methods.getKitty(id).call();
+        } catch (err) {
+          console.error('getKitty failed for id', id, err);
+          $k.append($(`<div class='muted'>Failed to load kitty ${id}: ${escapeHtml(err.message || err)}</div>`));
+          continue;
+        }
+        const genes = tuple[9];
+        const level = await kittyContract.methods.getKittyLevel(id).call();
+
+        const $card = $("<div class='zombie'></div>");
+        const $img = $("<img>")
+          .attr('src', kittyAvatarUrl(genes, id))
+          .attr('alt', `Kitty ${id}`)
+          .on('error', function(){ this.src = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="84" height="84"><rect width="100%" height="100%" fill="#10191b"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#9aa4ad" font-size="12">kitty</text></svg>'); });
+
+        const $meta = $("<div class='meta'></div>");
+  const $list = $("<ul></ul>");
+  const displayName = kittyNames[id] ? escapeHtml(kittyNames[id]) : 'Kitty';
+  $list.append($(`<li><strong>${displayName}</strong> <span class='muted'>(ID: ${id})</span></li>`));
+  $list.append($(`<li>Genes: ${genes}</li>`));
+  $list.append($(`<li>Level: ${level}</li>`));
+  $meta.append($list);
+
+        const $controls = $(`<div style="display:flex;gap:8px;margin-top:8px"></div>`);
+        const $levelUp = $(`<button class='btn'>Level Up</button>`).on('click', async () => {
+          setTxStatus('Sending levelUp tx...', 'info', true, 'kitty');
+          try {
+            await kittyContract.methods.levelUp(id).send({ from: userAccount, value: web3.utils.toWei('0.001','ether') });
+            setTxStatus('Kitty leveled up!', 'success', false, 'kitty');
+            displayKittiesForOwner(userAccount);
+          } catch (err) { setTxStatus(err.message || 'Error', 'error', false, 'kitty'); }
+        });
+        $controls.append($levelUp);
+
+        $card.append($img).append($meta).append($controls);
+        $k.append($card);
+      }
+    }
+
+    async function createKittyFrontend() {
+    if (!web3) return setTxStatus('Web3 not available. Cannot create kitty.', 'error', false, 'kitty');
+      await ensureKittyLoaded();
+  if (!kittyContract) return setTxStatus('Kitty contract not available. Make sure migrations were run and build files are present.', 'error', false, 'kitty');
+      const genes = Math.floor(Math.random() * 1e12);
+      // read optional name from input
+      const name = document.getElementById('kittyName').value || '';
+  setTxStatus('Minting kitty...', 'info', true, 'kitty');
+      try {
+        const receipt = await kittyContract.methods.createKitty(genes).send({ from: userAccount, gas: 300000 });
+  setTxStatus('Kitty created!', 'success', false, 'kitty');
+  // clear the kitty input so the created name isn't left behind
+  try { document.getElementById('kittyName').value = ''; } catch (e) {}
+        // determine new kitty id: try to read from event, otherwise fallback to totalKitties() - 1
+        let newId = null;
+        try {
+          if (receipt && receipt.events && receipt.events.Transfer && receipt.events.Transfer.returnValues) {
+            newId = receipt.events.Transfer.returnValues._tokenId || receipt.events.Transfer.returnValues.tokenId || null;
+          }
+        } catch (e) { /* ignore */ }
+        if (newId === null) {
+          try {
+            const total = await kittyContract.methods.totalKitties().call();
+            newId = (parseInt(total, 10) - 1).toString();
+          } catch (e) { /* ignore */ }
+        }
+
+        if (newId !== null && name) {
+          try {
+            const stored = JSON.parse(localStorage.getItem('kittyNames') || '{}');
+            stored[newId] = name;
+            localStorage.setItem('kittyNames', JSON.stringify(stored));
+          } catch (e) { console.warn('failed to save kitty name', e); }
+        }
+
+        if ($('#kitties').is(':visible')) displayKittiesForOwner(userAccount);
+      } catch (err) {
+        setTxStatus(err.message || 'Error', 'error', false, 'kitty');
+      }
+    }
+
+
+    async function getZombiesByOwner(owner) {
+      if (!cryptoZombies) throw new Error('cryptoZombies contract not available');
+      return await cryptoZombies.methods.getZombiesByOwner(owner).call();
+    }
+
+    async function createRandomZombie() {
+      const name = document.getElementById('zombieName').value;
+  if (!name) return alert("Enter a zombie name!");
+  if (!cryptoZombies) return setTxStatus('Web3 or contract not available. Cannot create zombie.', 'error', false, 'zombie');
+  setTxStatus(`Creating new zombie...`, 'info', true, 'zombie');
+
+      try {
+        await cryptoZombies.methods.createRandomZombie(name)
+          .send({ from: userAccount, gas: 300000 });
+  setTxStatus(`Zombie "${name}" created!`, 'success', false, 'zombie');
+  // clear the zombie input so the created name isn't left behind
+  try { document.getElementById('zombieName').value = ''; } catch (e) {}
+        // Refresh displayed list only
+        if ($('#zombies').is(':visible')) {
+          const ids = await getZombiesByOwner(userAccount);
+          displayZombies(ids);
+        }
+      } catch(error) {
+        setTxStatus(error.message || 'Error', 'error', false, 'zombie');
+      }
+    }
+
+    
+    async function getZombieIdByName(name) {
+      const zombies = await getZombiesByOwner(userAccount);
+      for (const id of zombies) {
+        const zombie = await cryptoZombies.methods.zombies(id).call();
+        if (zombie.name === name) return id;
+      }
+      return null;
+    }
+
+    async function levelUpByName() {
+      const name = document.getElementById('zombieName').value;
+      if (!name) return alert("Enter a zombie name!");
+
+      const zombieId = await getZombieIdByName(name);
+      if (zombieId === null) return alert(`No zombie found with name "${name}"`);
+
+  setTxStatus(`Leveling up zombie "${name}"...`, 'info', true, 'zombie');
+
+      try {
+        await cryptoZombies.methods.levelUp(zombieId)
+          .send({ from: userAccount, value: web3.utils.toWei("0.001", "ether"), gas: 300000 });
+  setTxStatus(`Zombie "${name}" leveled up!`, 'success', false, 'zombie');
+        // Refresh displayed list only if visible 
+        if ($('#zombies').is(':visible')) {
+          const ids = await getZombiesByOwner(userAccount);
+          displayZombies(ids);
+        }
+      } catch (error) {
+        setTxStatus(error.message || 'Error', 'error', false, 'zombie');
+      }
+    }
+
+    // Helper to show tx status, optionally show spinner and disable main controls
+    // target: 'zombie' | 'kitty' | 'global' (controls which clear button to show)
+    // each target has its own auto-hide timer id stored here
+    const _statusTimers = { zombie: null, kitty: null };
+    function setTxStatus(message, type = 'info', pending = false, target = 'global') {
+      const spinnerGlobal = document.getElementById('txSpinner');
+      const msgGlobal = document.getElementById('txMsg');
+      const spinnerZ = document.getElementById('txSpinnerZombie');
+      const msgZ = document.getElementById('txMsgZombie');
+      const spinnerK = document.getElementById('txSpinnerKitty');
+      const msgK = document.getElementById('txMsgKitty');
+      const clearZ = document.getElementById('clearTxStatusZombie');
+      const clearK = document.getElementById('clearTxStatusKitty');
+
+      // helper to update a single panel
+      function _updatePanel(msgEl, spinnerEl, clearBtn, msg, type, pending) {
+        if (!msgEl) return;
+        msgEl.innerText = msg || '';
+        const statusDiv = spinnerEl && spinnerEl.parentElement;
+        if (statusDiv) {
+          statusDiv.classList.remove('info','success','error');
+          statusDiv.classList.add(type || 'info');
+        }
+        if (spinnerEl) spinnerEl.classList.toggle('hidden', !pending);
+        if (clearBtn) clearBtn.style.display = (msg && !pending) ? '' : 'none';
+      }
+
+      // route message to the requested target panel
+      if (target === 'zombie') {
+        _updatePanel(msgZ, spinnerZ, clearZ, message, type, pending);
+        // clear any existing timer for zombie
+        if (_statusTimers.zombie) { clearTimeout(_statusTimers.zombie); _statusTimers.zombie = null; }
+        if (message && !pending) {
+          _statusTimers.zombie = setTimeout(() => {
+            if (msgZ) msgZ.innerText = '';
+            if (clearZ) clearZ.style.display = 'none';
+          }, 5000);
+        }
+      } else if (target === 'kitty') {
+        _updatePanel(msgK, spinnerK, clearK, message, type, pending);
+        // clear existing kitty timer
+        if (_statusTimers.kitty) { clearTimeout(_statusTimers.kitty); _statusTimers.kitty = null; }
+        if (message && !pending) {
+          _statusTimers.kitty = setTimeout(() => {
+            if (msgK) msgK.innerText = '';
+            if (clearK) clearK.style.display = 'none';
+          }, 5000);
+        }
+      } else {
+        // global: show in header's small status if available, otherwise in the shared area if present
+        if (document.getElementById('connStatus')) {
+          document.getElementById('connStatus').innerText = message || '';
+        } else if (msgGlobal) {
+          _updatePanel(msgGlobal, spinnerGlobal, null, message, type, pending);
+        }
+      }
+
+      // disable/enable interactive controls during pending transactions
+      const controls = document.querySelectorAll('.controls .btn, .controls input, .top-row input');
+      controls.forEach(el => { if (pending) el.setAttribute('disabled','disabled'); else el.removeAttribute('disabled'); });
+    }
+  // clear status buttons (guarded)
+  const clearBtnZ = document.getElementById('clearTxStatusZombie');
+  const clearBtnK = document.getElementById('clearTxStatusKitty');
+  if (clearBtnZ) clearBtnZ.addEventListener('click', () => { if (_statusTimers.zombie) { clearTimeout(_statusTimers.zombie); _statusTimers.zombie = null; } setTxStatus('', 'info', false, 'zombie'); });
+  if (clearBtnK) clearBtnK.addEventListener('click', () => { if (_statusTimers.kitty) { clearTimeout(_statusTimers.kitty); _statusTimers.kitty = null; } setTxStatus('', 'info', false, 'kitty'); });
+
+    // attach UI handlers (guarded so missing elements don't throw)
+    const createZombieBtn = document.querySelector('.createzombieButton');
+  if (createZombieBtn) createZombieBtn.addEventListener('click', async () => { try { await createRandomZombie(); } catch (e) { setTxStatus(e.message || 'Error', 'error', false, 'zombie'); }});
+
+  const levelUpNameBtn = document.querySelector('.levelupByNameButton');
+  if (levelUpNameBtn) levelUpNameBtn.addEventListener('click', async () => { try { await levelUpByName(); } catch (e) { setTxStatus(e.message || 'Error', 'error', false, 'zombie'); }});
+
+  const createKittyBtnEl = document.getElementById('createKittyBtn');
+  if (createKittyBtnEl) createKittyBtnEl.addEventListener('click', async () => { try { await createKittyFrontend(); } catch (e) { setTxStatus(e.message || 'Error', 'error', false, 'kitty'); }});
+
+    const showKittiesBtn = document.querySelector('.showKittiesButton');
+    if (showKittiesBtn) showKittiesBtn.addEventListener('click', async () => {
+      const $k = $('#kitties');
+      const $btn = $('.showKittiesButton');
+      if ($k.is(':visible')) { $k.hide(); $btn.text('Show Kitties'); return; }
+      $btn.text('Hide Kitties');
+      $k.text('Loading kitties...').show();
+      try { await displayKittiesForOwner(userAccount); } catch (err) { $k.text('Failed to load kitties: ' + err.message); }
+    });
+
+    // add a small refresh control near the header status for debugging
+    const connEl = document.getElementById('connStatus');
+    if (connEl) {
+      const refresh = document.createElement('button');
+      refresh.textContent = 'Refresh status';
+      refresh.className = 'btn';
+      refresh.style.marginLeft = '10px';
+      refresh.style.fontSize = '12px';
+      refresh.addEventListener('click', () => { refreshConnectionStatus(); setTxStatus('Refreshed connection status', 'info', false); });
+      connEl.parentElement.appendChild(refresh);
+      // add a small diagnostic check for the Kitty contract
+      const checkKitty = document.createElement('button');
+      checkKitty.textContent = 'Check Kitty Contract';
+      checkKitty.className = 'btn secondary';
+      checkKitty.style.marginLeft = '8px';
+      checkKitty.style.fontSize = '12px';
+      checkKitty.addEventListener('click', async () => {
+        setTxStatus('Checking kitty contract...', 'info', true, 'global');
+        try {
+          await ensureKittyLoaded();
+          const parts = [];
+          if (!web3) parts.push('Web3: missing'); else parts.push('Web3: ok');
+          if (!kittyAbi) parts.push('ABI: missing'); else parts.push('ABI: ok');
+          if (!kittyAddress) parts.push('Address: missing'); else parts.push('Address: ' + kittyAddress);
+          if (kittyAddress && web3) {
+            const code = await web3.eth.getCode(kittyAddress);
+            parts.push('Code at address: ' + (code && code !== '0x' ? 'present' : 'none'));
+          }
+          console.log('Kitty diagnostic:', parts.join(' | '), { kittyAbi, kittyAddress });
+          setTxStatus(parts.join(' | '), 'info', false, 'global');
+        } catch (e) {
+          console.error('Kitty diagnostic failed', e);
+          setTxStatus('Kitty diagnostic failed: ' + (e.message || e), 'error', false, 'global');
+        }
+      });
+      connEl.parentElement.appendChild(checkKitty);
+    }
+
+    // small create kitty control (press C to create) - ignore if typing in an input/textarea/contenteditable
+    $(document).on('keydown', function(e){
+      const active = document.activeElement;
+      const tag = active && active.tagName ? active.tagName.toLowerCase() : null;
+      const isEditable = (active && active.isContentEditable) || tag === 'input' || tag === 'textarea' || tag === 'select';
+      if (isEditable) return; // user is typing in a field — don't trigger global shortcuts
+      if (e.key === 'C' || e.key === 'c') createKittyFrontend();
+    });
+
+    
+    document.querySelector('.showZombieButton').addEventListener('click', async () => {
+      const $z = $('#zombies');
+      const $btn = $('.showZombieButton');
+      if ($z.is(':visible')) {
+        $z.hide();
+        $btn.text('Show Zombies');
+        // when hiding the zombies grid, allow the clear button to show for recent messages
+        const clearZ = document.getElementById('clearTxStatusZombie');
+        if (clearZ && document.getElementById('txMsgZombie') && document.getElementById('txMsgZombie').innerText) clearZ.style.display = '';
+        return;
+      }
+
+      $btn.text('Hide Zombies');
+      $z.text('Loading zombies...').show();
+      // while the grid is visible we don't show the per-panel clear so it won't overlap
+      const clearZ = document.getElementById('clearTxStatusZombie');
+      if (clearZ) clearZ.style.display = 'none';
+      try {
+        const ids = await getZombiesByOwner(userAccount);
+        displayZombies(ids);
+      } catch (err) {
+        $z.text('Failed to load zombies: ' + err.message);
+      }
+    });
+  </script>
+</body>
+</html>
