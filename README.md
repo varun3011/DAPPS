@@ -82,7 +82,6 @@ Open `index.html` and set these values manually near the top of the script (they
 
 ## Group / Student IDs
 
-Please replace the placeholders below with your group name and student IDs.
 
 Group name: TEAM 3
 
